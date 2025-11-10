@@ -1,0 +1,4461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arabic Quiz Progress Tracker</title>
+  <style>
+    body {
+  font-family: 'Amiri', 'Noto Naskh Arabic', 'Arial', sans-serif;
+  background: #f7f7fa;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  font-size: 1.1em;
+}
+h1 { margin-top: 30px; color: #2c3e50; }
+#quiz-box {
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 24px rgba(44,62,80,0.12);
+  padding: 30px 24px;
+  margin: 30px 0 20px 0;
+  width: 350px;
+  max-width: 98vw;
+}
+#question { font-size: 1.1em; margin-bottom: 18px; }
+#question b { font-size: 1.5em !important; font-family: 'Amiri', 'Noto Naskh Arabic', serif; }
+.choices { display: flex; flex-direction: column; gap: 12px; }
+.choice-btn, #next-btn, #reset-btn {
+  font-size: 1em;
+  padding: 12px 18px;
+  border-radius: 8px;
+  border: 1px solid #16a085;
+  background: #f7f7fa;
+  cursor: pointer;
+  transition: background 0.2s;
+  margin-bottom: 2px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.choice-btn:hover, #next-btn:hover, #reset-btn:hover { background: #e0f7fa; }
+.choice-btn.correct { background: #b2f2bb; border-color: #27ae60; }
+.choice-btn.incorrect { background: #ffb3b3; border-color: #e74c3c; }
+#progress-bar { width: 100%; background: #eee; border-radius: 8px; height: 16px; margin: 18px 0; }
+#progress { background: #16a085; height: 100%; border-radius: 8px; transition: width 0.3s; }
+#stats { margin-bottom: 10px; color: #555; }
+#next-btn { margin-top: 18px; background: #2c3e50; color: #fff; border: none; }
+#next-btn:disabled { background: #aaa; }
+#reset-btn { margin-top: 10px; background: #e74c3c; color: #fff; border: none; }
+@media (max-width: 600px) {
+  body { font-size: 1.15em; }
+  #quiz-box { width: 98vw; min-width: 0; }
+  #question { font-size: 1.15em; }
+  #question b { font-size: 1.3em !important; }
+  .choice-btn, #next-btn, #reset-btn {
+    font-size: 1.1em;
+    padding: 14px 10px;
+    min-width: 0;
+  }
+}
+  </style>
+</head>
+<body>
+  <h1>quiz</h1>
+
+
+<h1>Elementary Quran Quiz</h1>
+  <div id="stats"></div>
+  <div id="progress-bar"><div id="progress"></div></div>
+  <div id="quiz-box">
+    <div id="question"></div>
+    <div class="choices" id="choices"></div>
+    <button id="next-btn" onclick="nextQuestion()" disabled>Next</button>
+    <button id="reset-btn" onclick="resetProgress()">Reset Progress</button>
+  </div>
+  <script>
+  // Sample data (replace with your full list for production)
+  const wordList = [
+  {
+    "Arabic": "إِثْمٌ",
+    "Root with Vowels": "أَثِمَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "noun",
+    "English": "sin, guilt"
+  },
+  {
+    "Arabic": "آثِمٌ",
+    "Root with Vowels": "أَثِمَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "active participle",
+    "English": "a wicked person"
+  },
+  {
+    "Arabic": "أَثَمَة",
+    "Root with Vowels": "أَثِمَ",
+    "Root Pattern": "فَعَلَة",
+    "Grammatical Form": "noun",
+    "English": "wicked persons"
+  },
+  {
+    "Arabic": "أَجَلٌ",
+    "Root with Vowels": "أَجَلَ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "a fixed term; a cause"
+  },
+  {
+    "Arabic": "أَحَدٌ",
+    "Root with Vowels": "أَحَدَ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "one"
+  },
+  {
+    "Arabic": "إِحْدَى",
+    "Root with Vowels": "أَحَدَ",
+    "Root Pattern": "فِعْلَى",
+    "Grammatical Form": "feminine form",
+    "English": "one (f.)"
+  },
+  {
+    "Arabic": "أَخٌ",
+    "Root with Vowels": "أَخَوَ",
+    "Root Pattern": "-",
+    "Grammatical Form": "noun",
+    "English": "brother"
+  },
+  {
+    "Arabic": "إِخْوَانٌ",
+    "Root with Vowels": "أَخَوَ",
+    "Root Pattern": "فِعْلَان",
+    "Grammatical Form": "noun (pl.)",
+    "English": "brothers"
+  },
+  {
+    "Arabic": "إِخْوَةٌ",
+    "Root with Vowels": "أَخَوَ",
+    "Root Pattern": "فِعْوَة",
+    "Grammatical Form": "noun (pl.)",
+    "English": "brothers"
+  },
+  {
+    "Arabic": "أُخْتٌ",
+    "Root with Vowels": "أَخَوَ",
+    "Root Pattern": "فُعْل",
+    "Grammatical Form": "noun",
+    "English": "sister"
+  },
+  {
+    "Arabic": "أَذِنَ",
+    "Root with Vowels": "أَذِنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to permit"
+  },
+  {
+    "Arabic": "يَأْذَنُ",
+    "Root with Vowels": "أَذِنَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to permit"
+  },
+  {
+    "Arabic": "إِذْنٌ",
+    "Root with Vowels": "أَذِنَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "verbal noun",
+    "English": "permission"
+  },
+  {
+    "Arabic": "أَلِيمٌ",
+    "Root with Vowels": "أَلِمَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "adjective",
+    "English": "painful"
+  },
+  {
+    "Arabic": "أُمَّةٌ",
+    "Root with Vowels": "أَمَّ",
+    "Root Pattern": "فُعَّة",
+    "Grammatical Form": "noun",
+    "English": "a people, community, nation"
+  },
+  {
+    "Arabic": "أُمَمٌ",
+    "Root with Vowels": "أَمَّ",
+    "Root Pattern": "فُعَل",
+    "Grammatical Form": "noun (pl.)",
+    "English": "peoples, communities, nations"
+  },
+  {
+    "Arabic": "آمِنَ",
+    "Root with Vowels": "أَمِنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be secure"
+  },
+  {
+    "Arabic": "يَأْمَنُ",
+    "Root with Vowels": "أَمِنَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be secure"
+  },
+  {
+    "Arabic": "أَمِينٌ",
+    "Root with Vowels": "أَمِنَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "adjective",
+    "English": "trustworthy, secure"
+  },
+  {
+    "Arabic": "أَوَّلُ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فَعَّل",
+    "Grammatical Form": "adjective/noun",
+    "English": "first"
+  },
+  {
+    "Arabic": "أَوَّلُونَ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فَعَّلُون",
+    "Grammatical Form": "adjective (m. pl.)",
+    "English": "first (pl.)"
+  },
+  {
+    "Arabic": "أُولَى",
+    "Root with Vowels": "-",
+    "Root Pattern": "فُعْلَى",
+    "Grammatical Form": "adjective (f.)",
+    "English": "first (f.)"
+  },
+  {
+    "Arabic": "أَيٌّ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فَعّ",
+    "Grammatical Form": "interrogative",
+    "English": "who, what, which?"
+  },
+  {
+    "Arabic": "بَأْسٌ",
+    "Root with Vowels": "بَأَسَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "force, severity, evil"
+  },
+  {
+    "Arabic": "بَأْسَاءُ",
+    "Root with Vowels": "بَأَسَ",
+    "Root Pattern": "فَعْلَاء",
+    "Grammatical Form": "noun",
+    "English": "trouble, misfortune"
+  },
+  {
+    "Arabic": "بِئْسَ",
+    "Root with Vowels": "بَأَسَ",
+    "Root Pattern": "فِعْلَ",
+    "Grammatical Form": "verb",
+    "English": "bad, miserable"
+  },
+  {
+    "Arabic": "بَشَّرَ",
+    "Root with Vowels": "بَشَرَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to give good news, to announce"
+  },
+  {
+    "Arabic": "يُبَشِّرُ",
+    "Root with Vowels": "بَشَرَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to give good news, to announce"
+  },
+  {
+    "Arabic": "بُشْرَى",
+    "Root with Vowels": "بَشَرَ",
+    "Root Pattern": "فُعْلَى",
+    "Grammatical Form": "noun",
+    "English": "good news"
+  },
+  {
+    "Arabic": "بَشِيرٌ",
+    "Root with Vowels": "بَشَرَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "noun",
+    "English": "a bringer of good news"
+  },
+  {
+    "Arabic": "بَعَثَ",
+    "Root with Vowels": "بَعَثَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to send; to raise up"
+  },
+  {
+    "Arabic": "يَبْعَثُ",
+    "Root with Vowels": "بَعَثَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to send; to raise up"
+  },
+  {
+    "Arabic": "الْبَعْثُ",
+    "Root with Vowels": "بَعَثَ",
+    "Root Pattern": "الْفَعْل",
+    "Grammatical Form": "noun",
+    "English": "the Resurrection"
+  },
+  {
+    "Arabic": "ابْتَغَى",
+    "Root with Vowels": "بَغَى",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to desire, seek"
+  },
+  {
+    "Arabic": "يَبْتَغِي",
+    "Root with Vowels": "بَغَى",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to desire, seek"
+  },
+  {
+    "Arabic": "بَلَغَ",
+    "Root with Vowels": "بَلَغَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to reach, attain"
+  },
+  {
+    "Arabic": "يَبْلُغُ",
+    "Root with Vowels": "بَلَغَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to reach, attain"
+  },
+  {
+    "Arabic": "بَلَاغٌ",
+    "Root with Vowels": "بَلَغَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "noun",
+    "English": "a communication, warning"
+  },
+  {
+    "Arabic": "بَيْتٌ",
+    "Root with Vowels": "بَيَتَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "house; family"
+  },
+  {
+    "Arabic": "بُيُوتٌ",
+    "Root with Vowels": "بَيَتَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "noun (pl.)",
+    "English": "houses; families"
+  },
+  {
+    "Arabic": "تَحْتَ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "preposition",
+    "English": "under, beneath"
+  },
+  {
+    "Arabic": "تَلَا",
+    "Root with Vowels": "تَلَوَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to follow; to read, declare"
+  },
+  {
+    "Arabic": "يَتْلُو",
+    "Root with Vowels": "تَلَوَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to follow; to read, declare"
+  },
+  {
+    "Arabic": "تَابَ",
+    "Root with Vowels": "تَوَبَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to repent (to God)"
+  },
+  {
+    "Arabic": "يَتُوبُ",
+    "Root with Vowels": "تَوَبَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to repent (to God)"
+  },
+  {
+    "Arabic": "تَابَ",
+    "Root with Vowels": "تَوَبَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to relent (to people)"
+  },
+  {
+    "Arabic": "التَّوَّابُ",
+    "Root with Vowels": "تَوَبَ",
+    "Root Pattern": "الْفَعَّال",
+    "Grammatical Form": "attribute of God",
+    "English": "The Relenting (Forgiving)"
+  },
+  {
+    "Arabic": "تَوْبَةٌ",
+    "Root with Vowels": "تَوَبَ",
+    "Root Pattern": "فَعْلَة",
+    "Grammatical Form": "noun",
+    "English": "repentance"
+  },
+  {
+    "Arabic": "أَجْرَمَ",
+    "Root with Vowels": "جَرَمَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be guilty of sin"
+  },
+  {
+    "Arabic": "يُجْرِمُ",
+    "Root with Vowels": "جَرَمَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be guilty of sin"
+  },
+  {
+    "Arabic": "مُجْرِمٌ",
+    "Root with Vowels": "جَرَمَ",
+    "Root Pattern": "مُفْعِل",
+    "Grammatical Form": "active participle",
+    "English": "sinner, criminal"
+  },
+  {
+    "Arabic": "مُجْرِمُونَ",
+    "Root with Vowels": "جَرَمَ",
+    "Root Pattern": "مُفْعِلُون",
+    "Grammatical Form": "active participle (pl.)",
+    "English": "sinners, criminals"
+  },
+  {
+    "Arabic": "جَرَى",
+    "Root with Vowels": "جَرَى",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to run, flow; to happen"
+  },
+  {
+    "Arabic": "يَجْرِي",
+    "Root with Vowels": "جَرَى",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to run, flow; to happen"
+  },
+  {
+    "Arabic": "تَجْرِي",
+    "Root with Vowels": "جَرَى",
+    "Root Pattern": "تَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "it flows; they flow"
+  },
+  {
+    "Arabic": "جَهَنَّمُ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فَعَنَّم",
+    "Grammatical Form": "noun",
+    "English": "hell (f.)"
+  },
+  {
+    "Arabic": "أَحَبَّ",
+    "Root with Vowels": "حَبَّ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to love, like"
+  },
+  {
+    "Arabic": "يُحِبُّ",
+    "Root with Vowels": "حَبَّ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to love, like"
+  },
+  {
+    "Arabic": "حُبٌّ",
+    "Root with Vowels": "حَبَّ",
+    "Root Pattern": "فُعْل",
+    "Grammatical Form": "noun",
+    "English": "love"
+  },
+  {
+    "Arabic": "حَبٌّ",
+    "Root with Vowels": "حَبَّ",
+    "Root Pattern": "فَعّ",
+    "Grammatical Form": "noun",
+    "English": "grain; corn (coll.)"
+  },
+  {
+    "Arabic": "حَبَّةٌ",
+    "Root with Vowels": "حَبَّ",
+    "Root Pattern": "فَعَّة",
+    "Grammatical Form": "noun",
+    "English": "a grain"
+  },
+  {
+    "Arabic": "حَرَّمَ",
+    "Root with Vowels": "حَرَمَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to forbid; make unlawful"
+  },
+  {
+    "Arabic": "يُحَرِّمُ",
+    "Root with Vowels": "حَرَمَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to forbid; make unlawful"
+  },
+  {
+    "Arabic": "حَرَامٌ",
+    "Root with Vowels": "حَرَمَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "adjective",
+    "English": "prohibited; sacred"
+  },
+  {
+    "Arabic": "حَلَّ",
+    "Root with Vowels": "حَلَّ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be lawful"
+  },
+  {
+    "Arabic": "يَحِلُّ",
+    "Root with Vowels": "حَلَّ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be lawful"
+  },
+  {
+    "Arabic": "أَحَلَّ",
+    "Root with Vowels": "حَلَّ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to make lawful"
+  },
+  {
+    "Arabic": "يُحِلُّ",
+    "Root with Vowels": "حَلَّ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to make lawful"
+  },
+  {
+    "Arabic": "حَلَالٌ",
+    "Root with Vowels": "حَلَّ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "adjective",
+    "English": "lawful"
+  },
+  {
+    "Arabic": "الْحَمْدُ",
+    "Root with Vowels": "حَمَدَ",
+    "Root Pattern": "الْفَعْل",
+    "Grammatical Form": "noun",
+    "English": "All (lit. the) praise"
+  },
+  {
+    "Arabic": "الْحَمِيدُ",
+    "Root with Vowels": "حَمَدَ",
+    "Root Pattern": "الْفَعِيل",
+    "Grammatical Form": "attribute of God",
+    "English": "the Praised One"
+  },
+  {
+    "Arabic": "حَمَلَ",
+    "Root with Vowels": "حَمَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to carry"
+  },
+  {
+    "Arabic": "يَحْمِلُ",
+    "Root with Vowels": "حَمَلَ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to carry"
+  },
+  {
+    "Arabic": "حَمَّلَ",
+    "Root with Vowels": "حَمَلَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to impose a burden"
+  },
+  {
+    "Arabic": "يُحَمِّلُ",
+    "Root with Vowels": "حَمَلَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to impose a burden"
+  },
+  {
+    "Arabic": "حِمْلٌ",
+    "Root with Vowels": "حَمَلَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "noun",
+    "English": "a burden; foetus"
+  },
+  {
+    "Arabic": "أَحْمَالٌ",
+    "Root with Vowels": "حَمَلَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "burdens; foetuses"
+  },
+  {
+    "Arabic": "حِينٌ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "noun",
+    "English": "a time"
+  },
+  {
+    "Arabic": "حِينَ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "adverb",
+    "English": "when, at the time of"
+  },
+  {
+    "Arabic": "خَبَرٌ",
+    "Root with Vowels": "خَبَرَ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "news, report"
+  },
+  {
+    "Arabic": "أَخْبَارٌ",
+    "Root with Vowels": "خَبَرَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "news, reports"
+  },
+  {
+    "Arabic": "الْخَبِيرُ",
+    "Root with Vowels": "خَبَرَ",
+    "Root Pattern": "الْفَعِيل",
+    "Grammatical Form": "attribute of God",
+    "English": "the Aware, Knowing"
+  },
+  {
+    "Arabic": "خَسِرَ",
+    "Root with Vowels": "خَسِرَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to suffer loss; to perish"
+  },
+  {
+    "Arabic": "يَخْسَرُ",
+    "Root with Vowels": "خَسِرَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to suffer loss; to perish"
+  },
+  {
+    "Arabic": "خُسْرٌ",
+    "Root with Vowels": "خَسِرَ",
+    "Root Pattern": "فُعْل",
+    "Grammatical Form": "noun",
+    "English": "loss"
+  },
+  {
+    "Arabic": "خَاسِرُونَ",
+    "Root with Vowels": "خَسِرَ",
+    "Root Pattern": "فَاعِلُون",
+    "Grammatical Form": "active participle (pl.)",
+    "English": "losers"
+  },
+  {
+    "Arabic": "يَخْلُدُ",
+    "Root with Vowels": "خَلَدَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to live forever"
+  },
+  {
+    "Arabic": "خَالِدٌ",
+    "Root with Vowels": "خَلَدَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "active participle",
+    "English": "living forever"
+  },
+  {
+    "Arabic": "خَالِدُونَ",
+    "Root with Vowels": "خَلَدَ",
+    "Root Pattern": "فَاعِلُون",
+    "Grammatical Form": "active participle (pl.)",
+    "English": "living forever"
+  },
+  {
+    "Arabic": "أَخْلَدَ",
+    "Root with Vowels": "خَلَدَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to make live forever"
+  },
+  {
+    "Arabic": "الْخُلْدُ",
+    "Root with Vowels": "خَلَدَ",
+    "Root Pattern": "الْفُعْل",
+    "Grammatical Form": "noun",
+    "English": "eternity"
+  },
+  {
+    "Arabic": "دِينٌ",
+    "Root with Vowels": "دَانَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "noun",
+    "English": "religion; judgment"
+  },
+  {
+    "Arabic": "الدِّينُ",
+    "Root with Vowels": "دَانَ",
+    "Root Pattern": "الْفِعْل",
+    "Grammatical Form": "noun",
+    "English": "the true faith, religion; judgment"
+  },
+  {
+    "Arabic": "دَيْنٌ",
+    "Root with Vowels": "دَانَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "a debt"
+  },
+  {
+    "Arabic": "ذَاقَ",
+    "Root with Vowels": "ذَوَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to taste; to experience"
+  },
+  {
+    "Arabic": "يَذُوقُ",
+    "Root with Vowels": "ذَوَقَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to taste; to experience"
+  },
+  {
+    "Arabic": "أَذَاقَ",
+    "Root with Vowels": "ذَوَقَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to cause to taste"
+  },
+  {
+    "Arabic": "يُذِيقُ",
+    "Root with Vowels": "ذَوَقَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to cause to taste"
+  },
+  {
+    "Arabic": "رَجُلٌ",
+    "Root with Vowels": "رَجَلَ",
+    "Root Pattern": "فَعُل",
+    "Grammatical Form": "noun",
+    "English": "a man"
+  },
+  {
+    "Arabic": "رِجَالٌ",
+    "Root with Vowels": "رَجَلَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "men"
+  },
+  {
+    "Arabic": "رَدَّ",
+    "Root with Vowels": "رَدَّ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to drive back; to avert"
+  },
+  {
+    "Arabic": "يَرُدُّ",
+    "Root with Vowels": "رَدَّ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to drive back; to avert"
+  },
+  {
+    "Arabic": "ارْتَدَّ",
+    "Root with Vowels": "رَدَّ",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to return; to turn back"
+  },
+  {
+    "Arabic": "يَرْتَدُّ",
+    "Root with Vowels": "رَدَّ",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to return; to turn back"
+  },
+  {
+    "Arabic": "رَضِيَ",
+    "Root with Vowels": "رَضِيَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be content, pleased"
+  },
+  {
+    "Arabic": "يَرْضَى",
+    "Root with Vowels": "رَضِيَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be content, pleased"
+  },
+  {
+    "Arabic": "رِضْوَانٌ",
+    "Root with Vowels": "رَضِيَ",
+    "Root Pattern": "فِعْلَان",
+    "Grammatical Form": "noun",
+    "English": "pleasure, grace"
+  },
+  {
+    "Arabic": "زَكَّى",
+    "Root with Vowels": "زَكَا",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to purify"
+  },
+  {
+    "Arabic": "يُزَكِّي",
+    "Root with Vowels": "زَكَا",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to purify"
+  },
+  {
+    "Arabic": "تَزَكَّى",
+    "Root with Vowels": "زَكَا",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to try to be pure; to give in charity"
+  },
+  {
+    "Arabic": "يَتَزَكَّى",
+    "Root with Vowels": "زَكَا",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to try to be pure; to give in charity"
+  },
+  {
+    "Arabic": "الزَّكَاةُ",
+    "Root with Vowels": "زَكَا",
+    "Root Pattern": "الْفَعَالَة",
+    "Grammatical Form": "noun",
+    "English": "Zakat, the purifying tax"
+  },
+  {
+    "Arabic": "زَوَّجَ",
+    "Root with Vowels": "زَوَجَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to give in marriage; to join together"
+  },
+  {
+    "Arabic": "يُزَوِّجُ",
+    "Root with Vowels": "زَوَجَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to give in marriage; to join together"
+  },
+  {
+    "Arabic": "زَوْجٌ",
+    "Root with Vowels": "زَوَجَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "spouse (husband or wife); one of a pair; a species"
+  },
+  {
+    "Arabic": "أَزْوَاجٌ",
+    "Root with Vowels": "زَوَجَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "spouses; pairs; species"
+  },
+  {
+    "Arabic": "زَوْجَانِ",
+    "Root with Vowels": "زَوَجَ",
+    "Root Pattern": "فَعْلَان",
+    "Grammatical Form": "dual",
+    "English": "two pairs; two kinds; two individuals paired together"
+  },
+  {
+    "Arabic": "زَادَ",
+    "Root with Vowels": "زَادَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to increase"
+  },
+  {
+    "Arabic": "يَزِيدُ",
+    "Root with Vowels": "زَادَ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to increase"
+  },
+  {
+    "Arabic": "ازْدَادَ",
+    "Root with Vowels": "زَادَ",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to increase, suffer an increase"
+  },
+  {
+    "Arabic": "يَزْدَادُ",
+    "Root with Vowels": "زَادَ",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to increase, suffer an increase"
+  },
+  {
+    "Arabic": "زِيَادَةٌ",
+    "Root with Vowels": "زَادَ",
+    "Root Pattern": "فِعَالَة",
+    "Grammatical Form": "noun",
+    "English": "an increase"
+  },
+  {
+    "Arabic": "مَزِيدٌ",
+    "Root with Vowels": "زَادَ",
+    "Root Pattern": "مَفْعِل",
+    "Grammatical Form": "noun",
+    "English": "increase, addition"
+  },
+  {
+    "Arabic": "شَاكِرٌ",
+    "Root with Vowels": "شَكَرَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "active participle",
+    "English": "one who gives thanks, grateful person"
+  },
+  {
+    "Arabic": "الشَّاكِرُ",
+    "Root with Vowels": "شَكَرَ",
+    "Root Pattern": "الْفَاعِل",
+    "Grammatical Form": "attribute of God",
+    "English": "Grateful and giving reward to people for their obedience"
+  },
+  {
+    "Arabic": "مَشْكُورٌ",
+    "Root with Vowels": "شَكَرَ",
+    "Root Pattern": "مَفْعُول",
+    "Grammatical Form": "passive participle",
+    "English": "gratefully accepted, acceptable"
+  },
+  {
+    "Arabic": "صَلَّى",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to pray, perform Salat"
+  },
+  {
+    "Arabic": "يُصَلِّي",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to pray, perform Salat"
+  },
+  {
+    "Arabic": "صَلَّى عَلَى",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb",
+    "English": "to bless"
+  },
+  {
+    "Arabic": "الصَّلَاةُ",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "الْفَعَالَة",
+    "Grammatical Form": "noun",
+    "English": "the Salat; the Prayer"
+  },
+  {
+    "Arabic": "صَلَوَاتٌ",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "فَعَلَات",
+    "Grammatical Form": "noun (pl.)",
+    "English": "blessings, mercies; (22: 41) synagogues"
+  },
+  {
+    "Arabic": "مُصَلِّي",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "مُفَعِّل",
+    "Grammatical Form": "active participle",
+    "English": "one who prays"
+  },
+  {
+    "Arabic": "مُصَلًّى",
+    "Root with Vowels": "صَلَوَ",
+    "Root Pattern": "مُفَعَّل",
+    "Grammatical Form": "noun",
+    "English": "a place of prayer"
+  },
+  {
+    "Arabic": "أَصَابَ",
+    "Root with Vowels": "صَوَبَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to befall, to happen; to strike, injure"
+  },
+  {
+    "Arabic": "يُصِيبُ",
+    "Root with Vowels": "صَوَبَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to befall, to happen; to strike, injure"
+  },
+  {
+    "Arabic": "ضَرَبَ",
+    "Root with Vowels": "ضَرَبَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to hit, strike (used with a variety of meanings)"
+  },
+  {
+    "Arabic": "يَضْرِبُ",
+    "Root with Vowels": "ضَرَبَ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to hit, strike (used with a variety of meanings)"
+  },
+  {
+    "Arabic": "ضَرَّ",
+    "Root with Vowels": "ضَرَّ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to injure"
+  },
+  {
+    "Arabic": "يَضُرُّ",
+    "Root with Vowels": "ضَرَّ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to injure"
+  },
+  {
+    "Arabic": "ضَرَرٌ",
+    "Root with Vowels": "ضَرَّ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "injury, harm"
+  },
+  {
+    "Arabic": "طَيِّبٌ",
+    "Root with Vowels": "طَابَ",
+    "Root Pattern": "فَعِّل",
+    "Grammatical Form": "adjective",
+    "English": "good, wholesome; a good person (m.)"
+  },
+  {
+    "Arabic": "طَيِّبَاتٌ",
+    "Root with Vowels": "طَابَ",
+    "Root Pattern": "فَعِّلَات",
+    "Grammatical Form": "adjective (f. pl.)",
+    "English": "good, wholesome (things)"
+  },
+  {
+    "Arabic": "طَيِّبَةٌ",
+    "Root with Vowels": "طَابَ",
+    "Root Pattern": "فَعِّلَة",
+    "Grammatical Form": "adjective (f.)",
+    "English": "good, wholesome; a good person (f.)"
+  },
+  {
+    "Arabic": "ظَنَّ",
+    "Root with Vowels": "ظَنَّ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to think, imagine"
+  },
+  {
+    "Arabic": "يَظُنُّ",
+    "Root with Vowels": "ظَنَّ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to think, imagine"
+  },
+  {
+    "Arabic": "ظَنٌّ",
+    "Root with Vowels": "ظَنَّ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "opinion, suspicion"
+  },
+  {
+    "Arabic": "ظَهَرَ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to appear"
+  },
+  {
+    "Arabic": "يَظْهَرُ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to appear"
+  },
+  {
+    "Arabic": "ظَهَرَ عَلَى",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb",
+    "English": "to ascend; to distinguish"
+  },
+  {
+    "Arabic": "ظَاهَرَ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "فَاعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to assist"
+  },
+  {
+    "Arabic": "يُظَاهِرُ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "يُفَاعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to assist"
+  },
+  {
+    "Arabic": "أَظْهَرَ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to cause to appear"
+  },
+  {
+    "Arabic": "يُظْهِرُ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to cause to appear"
+  },
+  {
+    "Arabic": "أَظْهَرَ عَلَى",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb",
+    "English": "to make (someone) acquainted with"
+  },
+  {
+    "Arabic": "ظَهْرٌ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "a back"
+  },
+  {
+    "Arabic": "ظُهُورٌ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "noun (pl.)",
+    "English": "backs"
+  },
+  {
+    "Arabic": "ظَاهِرٌ",
+    "Root with Vowels": "ظَهَرَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "adjective",
+    "English": "manifest, clear, outward (opposite of batin)"
+  },
+  {
+    "Arabic": "عَاقِبَةٌ",
+    "Root with Vowels": "عَقَبَ",
+    "Root Pattern": "فَاعِلَة",
+    "Grammatical Form": "noun",
+    "English": "end, result"
+  },
+  {
+    "Arabic": "عَلَا",
+    "Root with Vowels": "عَلَوَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be high; to be proud"
+  },
+  {
+    "Arabic": "يَعْلُو",
+    "Root with Vowels": "عَلَوَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be high; to be proud"
+  },
+  {
+    "Arabic": "تَعَالَى",
+    "Root with Vowels": "عَلَوَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb",
+    "English": "May He be exalted!"
+  },
+  {
+    "Arabic": "الْعَلِيُّ",
+    "Root with Vowels": "عَلَوَ",
+    "Root Pattern": "الْفَعِيل",
+    "Grammatical Form": "attribute of God",
+    "English": "The Sublime, High"
+  },
+  {
+    "Arabic": "الْأَعْلَى",
+    "Root with Vowels": "عَلَوَ",
+    "Root Pattern": "الْأَفْعَل",
+    "Grammatical Form": "attribute of God",
+    "English": "The Most High"
+  },
+  {
+    "Arabic": "عَلَى",
+    "Root with Vowels": "-",
+    "Root Pattern": "-",
+    "Grammatical Form": "preposition",
+    "English": "on, above, against; on account of, despite"
+  },
+  {
+    "Arabic": "عَيْنٌ",
+    "Root with Vowels": "عَيَنَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "an eye"
+  },
+  {
+    "Arabic": "أَعْيُنٌ",
+    "Root with Vowels": "عَيَنَ",
+    "Root Pattern": "أَفْعُل",
+    "Grammatical Form": "noun (pl.)",
+    "English": "eyes"
+  },
+  {
+    "Arabic": "عَيْنٌ",
+    "Root with Vowels": "عَيَنَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "a spring, fountain"
+  },
+  {
+    "Arabic": "عُيُونٌ",
+    "Root with Vowels": "عَيَنَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "noun (pl.)",
+    "English": "springs, fountains"
+  },
+  {
+    "Arabic": "مَعِينٌ",
+    "Root with Vowels": "عَيَنَ",
+    "Root Pattern": "مَفْعِل",
+    "Grammatical Form": "adjective",
+    "English": "clear-flowing"
+  },
+  {
+    "Arabic": "أَغْنَى",
+    "Root with Vowels": "غَنِيَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to enrich, profit; to satisfy"
+  },
+  {
+    "Arabic": "يُغْنِي",
+    "Root with Vowels": "غَنِيَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to enrich, profit; to satisfy"
+  },
+  {
+    "Arabic": "غَنِيٌّ",
+    "Root with Vowels": "غَنِيَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "adjective",
+    "English": "rich, self-sufficient"
+  },
+  {
+    "Arabic": "أَغْنِيَاءُ",
+    "Root with Vowels": "غَنِيَ",
+    "Root Pattern": "أَفْعِلَاء",
+    "Grammatical Form": "adjective (pl.)",
+    "English": "rich, self-sufficient (people)"
+  },
+  {
+    "Arabic": "الْغَنِيُّ",
+    "Root with Vowels": "غَنِيَ",
+    "Root Pattern": "الْفَعِيل",
+    "Grammatical Form": "attribute of God",
+    "English": "The Self-Sufficient"
+  },
+  {
+    "Arabic": "الْغَيْبُ",
+    "Root with Vowels": "غَابَ",
+    "Root Pattern": "الْفَعْل",
+    "Grammatical Form": "noun",
+    "English": "The Unseen, the Unobservable"
+  },
+  {
+    "Arabic": "فَتَنَ",
+    "Root with Vowels": "فَتَنَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to test"
+  },
+  {
+    "Arabic": "يَفْتِنُ",
+    "Root with Vowels": "فَتَنَ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to test"
+  },
+  {
+    "Arabic": "فِتْنَةٌ",
+    "Root with Vowels": "فَتَنَ",
+    "Root Pattern": "فِعْلَة",
+    "Grammatical Form": "noun",
+    "English": "temptation; test; discord; persecution, punishment"
+  },
+  {
+    "Arabic": "فَحْشَاءُ",
+    "Root with Vowels": "فَحَشَ",
+    "Root Pattern": "فَعْلَاء",
+    "Grammatical Form": "noun",
+    "English": "shameful (deeds), immoral, filthy"
+  },
+  {
+    "Arabic": "فِرْعَوْنُ",
+    "Root with Vowels": "-",
+    "Root Pattern": "-",
+    "Grammatical Form": "proper noun",
+    "English": "Pharaoh"
+  },
+  {
+    "Arabic": "فَرَقَ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to split, divide; to decree"
+  },
+  {
+    "Arabic": "يَفْرُقُ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to split, divide; to decree"
+  },
+  {
+    "Arabic": "فَرَّقَ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to split, divide, make a schism"
+  },
+  {
+    "Arabic": "يُفَرِّقُ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to split, divide, make a schism"
+  },
+  {
+    "Arabic": "فَرِيقٌ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "noun",
+    "English": "a party, group"
+  },
+  {
+    "Arabic": "قَرِيبٌ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "adjective",
+    "English": "near"
+  },
+  {
+    "Arabic": "أَقْرَبُ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "adjective (comparative)",
+    "English": "nearer"
+  },
+  {
+    "Arabic": "مُقَرَّبُونَ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "مُفَعَّلُون",
+    "Grammatical Form": "passive participle (pl.)",
+    "English": "those who are honoured (i.e. those permitted to draw near)"
+  },
+  {
+    "Arabic": "الْفُرْقَانُ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "الْفُعْلَان",
+    "Grammatical Form": "noun",
+    "English": "The Criterion (distinguishing between right and wrong): name of the Qur'an"
+  },
+  {
+    "Arabic": "فَرَّقَ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to split from one another"
+  },
+  {
+    "Arabic": "يَتَفَرَّقُ",
+    "Root with Vowels": "فَرَقَ",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to split from one another"
+  },
+  {
+    "Arabic": "افْتَرَى",
+    "Root with Vowels": "فَرَى",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to forge, invent"
+  },
+  {
+    "Arabic": "يَفْتَرِي",
+    "Root with Vowels": "فَرَى",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to forge, invent"
+  },
+  {
+    "Arabic": "فَسَدَ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be corrupt"
+  },
+  {
+    "Arabic": "يَفْسُدُ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be corrupt"
+  },
+  {
+    "Arabic": "فَسَادٌ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "noun",
+    "English": "corruption"
+  },
+  {
+    "Arabic": "أَفْسَدَ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to cause corruption"
+  },
+  {
+    "Arabic": "يُفْسِدُ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to cause corruption"
+  },
+  {
+    "Arabic": "مُفْسِدٌ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "مُفْعِل",
+    "Grammatical Form": "active participle",
+    "English": "one who acts corruptly, causes corruption"
+  },
+  {
+    "Arabic": "مُفْسِدُونَ",
+    "Root with Vowels": "فَسَدَ",
+    "Root Pattern": "مُفْعِلُون",
+    "Grammatical Form": "active participle (pl.)",
+    "English": "ones who act corruptly, cause corruption"
+  },
+  {
+    "Arabic": "فَسَقَ",
+    "Root with Vowels": "فَسَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to disobey, to act wickedly"
+  },
+  {
+    "Arabic": "يَفْسُقُ",
+    "Root with Vowels": "فَسَقَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to disobey, to act wickedly"
+  },
+  {
+    "Arabic": "فِسْقٌ",
+    "Root with Vowels": "فَسَقَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "noun",
+    "English": "transgression, wickedness"
+  },
+  {
+    "Arabic": "فَاسِقٌ",
+    "Root with Vowels": "فَسَقَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "active participle",
+    "English": "transgressor, a wicked person"
+  },
+  {
+    "Arabic": "فَاسِقُونَ",
+    "Root with Vowels": "فَسَقَ",
+    "Root Pattern": "فَاعِلُون",
+    "Grammatical Form": "active participle (pl.)",
+    "English": "transgressors, wicked persons"
+  },
+  {
+    "Arabic": "فُسُوقٌ",
+    "Root with Vowels": "فَسَقَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "noun",
+    "English": "wickedness, transgression"
+  },
+  {
+    "Arabic": "قَضَى",
+    "Root with Vowels": "قَضَى",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to decree; to complete"
+  },
+  {
+    "Arabic": "يَقْضِي",
+    "Root with Vowels": "قَضَى",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to decree; to complete"
+  },
+  {
+    "Arabic": "قُوَّةٌ",
+    "Root with Vowels": "قَوِيَ",
+    "Root Pattern": "فُعَّة",
+    "Grammatical Form": "noun",
+    "English": "power, strength"
+  },
+  {
+    "Arabic": "قَوِيٌّ",
+    "Root with Vowels": "قَوِيَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "adjective",
+    "English": "strong, powerful"
+  },
+  {
+    "Arabic": "كَسَبَ",
+    "Root with Vowels": "كَسَبَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to earn, acquire"
+  },
+  {
+    "Arabic": "يَكْسِبُ",
+    "Root with Vowels": "كَسَبَ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to earn, acquire"
+  },
+  {
+    "Arabic": "اكْتَسَبَ",
+    "Root with Vowels": "كَسَبَ",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to seek after; deserve"
+  },
+  {
+    "Arabic": "يَكْتَسِبُ",
+    "Root with Vowels": "كَسَبَ",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to seek after; deserve"
+  },
+  {
+    "Arabic": "كَلَّمَ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to speak (to or with)"
+  },
+  {
+    "Arabic": "يُكَلِّمُ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to speak (to or with)"
+  },
+  {
+    "Arabic": "تَكَلَّمَ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to speak"
+  },
+  {
+    "Arabic": "يَتَكَلَّمُ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to speak"
+  },
+  {
+    "Arabic": "كَلَامٌ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "noun",
+    "English": "a word, speech"
+  },
+  {
+    "Arabic": "كَلِمَةٌ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "فَعِلَة",
+    "Grammatical Form": "noun",
+    "English": "a word, a decree"
+  },
+  {
+    "Arabic": "كَلِمَاتٌ",
+    "Root with Vowels": "كَلَمَ",
+    "Root Pattern": "فَعِلَات",
+    "Grammatical Form": "noun (pl.)",
+    "English": "words, decrees"
+  },
+  {
+    "Arabic": "كَيْفَ",
+    "Root with Vowels": "-",
+    "Root Pattern": "-",
+    "Grammatical Form": "interrogative",
+    "English": "how?"
+  },
+  {
+    "Arabic": "لَيْسَ",
+    "Root with Vowels": "لَيَسَ",
+    "Root Pattern": "-",
+    "Grammatical Form": "negative verb",
+    "English": "he is not, it is not"
+  },
+  {
+    "Arabic": "اللَّيْلُ",
+    "Root with Vowels": "لَيَلَ",
+    "Root Pattern": "الْفَعْل",
+    "Grammatical Form": "noun",
+    "English": "the night"
+  },
+  {
+    "Arabic": "لَيْلًا",
+    "Root with Vowels": "لَيَلَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "adverb",
+    "English": "at night"
+  },
+  {
+    "Arabic": "لَيْلَةٌ",
+    "Root with Vowels": "لَيَلَ",
+    "Root Pattern": "فَعْلَة",
+    "Grammatical Form": "noun",
+    "English": "a night"
+  },
+  {
+    "Arabic": "لَيَالِي",
+    "Root with Vowels": "لَيَلَ",
+    "Root Pattern": "فَعَالِي",
+    "Grammatical Form": "noun (pl.)",
+    "English": "nights"
+  },
+  {
+    "Arabic": "مَتَعَ",
+    "Root with Vowels": "مَتَعَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to permit (s.o.) to enjoy"
+  },
+  {
+    "Arabic": "يَمْتَعُ",
+    "Root with Vowels": "مَتَعَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to permit (s.o.) to enjoy"
+  },
+  {
+    "Arabic": "اسْتَمْتَعَ",
+    "Root with Vowels": "مَتَعَ",
+    "Root Pattern": "اسْتَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to enjoy; derive pleasure or advantage from"
+  },
+  {
+    "Arabic": "يَسْتَمْتِعُ",
+    "Root with Vowels": "مَتَعَ",
+    "Root Pattern": "يَسْتَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to enjoy; derive pleasure or advantage from"
+  },
+  {
+    "Arabic": "مَتَاعٌ",
+    "Root with Vowels": "مَتَعَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "noun",
+    "English": "goods, provisions"
+  },
+  {
+    "Arabic": "مَسَّ",
+    "Root with Vowels": "مَسَّ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to touch, befall"
+  },
+  {
+    "Arabic": "يَمَسُّ",
+    "Root with Vowels": "مَسَّ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to touch, befall"
+  },
+  {
+    "Arabic": "مَلَكٌ",
+    "Root with Vowels": "مَلَكَ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "an angel"
+  },
+  {
+    "Arabic": "الْمَلَائِكَةُ",
+    "Root with Vowels": "مَلَكَ",
+    "Root Pattern": "الْفَعَائِلَة",
+    "Grammatical Form": "noun (pl.)",
+    "English": "the angels"
+  },
+  {
+    "Arabic": "مَالٌ",
+    "Root with Vowels": "مَالَ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "wealth, possession"
+  },
+  {
+    "Arabic": "أَمْوَالٌ",
+    "Root with Vowels": "مَالَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "wealth, possessions"
+  },
+  {
+    "Arabic": "نَجَّى",
+    "Root with Vowels": "نَجَا",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to deliver, set free"
+  },
+  {
+    "Arabic": "يُنَجِّي",
+    "Root with Vowels": "نَجَا",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to deliver, set free"
+  },
+  {
+    "Arabic": "نَجْوَى",
+    "Root with Vowels": "نَجَا",
+    "Root Pattern": "فَعْلَى",
+    "Grammatical Form": "noun",
+    "English": "a private conference"
+  },
+  {
+    "Arabic": "نَادَى",
+    "Root with Vowels": "نَدَا",
+    "Root Pattern": "فَاعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to call out, make a proclamation"
+  },
+  {
+    "Arabic": "يُنَادِي",
+    "Root with Vowels": "نَدَا",
+    "Root Pattern": "يُفَاعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to call out, make a proclamation"
+  },
+  {
+    "Arabic": "نِدَاءٌ",
+    "Root with Vowels": "نَدَا",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "noun",
+    "English": "a cry, proclamation"
+  },
+  {
+    "Arabic": "نِسَاءٌ",
+    "Root with Vowels": "-",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "noun",
+    "English": "women"
+  },
+  {
+    "Arabic": "أَنْعَمَ",
+    "Root with Vowels": "نَعَمَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to favour"
+  },
+  {
+    "Arabic": "يُنْعِمُ",
+    "Root with Vowels": "نَعَمَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to favour"
+  },
+  {
+    "Arabic": "نِعْمَةٌ",
+    "Root with Vowels": "نَعَمَ",
+    "Root Pattern": "فِعْلَة",
+    "Grammatical Form": "noun",
+    "English": "grace, favour"
+  },
+  {
+    "Arabic": "أَنْعُمٌ",
+    "Root with Vowels": "نَعَمَ",
+    "Root Pattern": "أَفْعُل",
+    "Grammatical Form": "noun (pl.)",
+    "English": "graces, favours"
+  },
+  {
+    "Arabic": "أَنْعَامٌ",
+    "Root with Vowels": "نَعَمَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun",
+    "English": "cattle"
+  },
+  {
+    "Arabic": "نَفَعَ",
+    "Root with Vowels": "نَفَعَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to be useful, to benefit"
+  },
+  {
+    "Arabic": "يَنْفَعُ",
+    "Root with Vowels": "نَفَعَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to be useful, to benefit"
+  },
+  {
+    "Arabic": "نَفْعٌ",
+    "Root with Vowels": "نَفَعَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "use, benefit, profit"
+  },
+  {
+    "Arabic": "مَنَافِعُ",
+    "Root with Vowels": "نَفَعَ",
+    "Root Pattern": "مَفَاعِل",
+    "Grammatical Form": "noun (pl.)",
+    "English": "benefits, advantages"
+  },
+  {
+    "Arabic": "نَافَقَ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "فَاعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to enter into a hole; to be a hypocrite"
+  },
+  {
+    "Arabic": "يُنَافِقُ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "يُفَاعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to enter into a hole; to be a hypocrite"
+  },
+  {
+    "Arabic": "مُنَافِقٌ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "مُفَاعِل",
+    "Grammatical Form": "active participle",
+    "English": "hypocrite"
+  },
+  {
+    "Arabic": "مُنَافِقُونَ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "مُفَاعِلُون",
+    "Grammatical Form": "active participle (pl.)",
+    "English": "hypocrites"
+  },
+  {
+    "Arabic": "نِفَاقٌ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "noun",
+    "English": "hypocrisy"
+  },
+  {
+    "Arabic": "أَنْفَقَ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to spend"
+  },
+  {
+    "Arabic": "يُنْفِقُ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to spend"
+  },
+  {
+    "Arabic": "إِنْفَاقٌ",
+    "Root with Vowels": "نَفَقَ",
+    "Root Pattern": "إِفْعَال",
+    "Grammatical Form": "verbal noun",
+    "English": "spending"
+  },
+  {
+    "Arabic": "نَهْرٌ",
+    "Root with Vowels": "نَهَرَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "river"
+  },
+  {
+    "Arabic": "أَنْهَارٌ",
+    "Root with Vowels": "نَهَرَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "rivers"
+  },
+  {
+    "Arabic": "نَهَارٌ",
+    "Root with Vowels": "نَهَرَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "noun",
+    "English": "day (as opposed to night)"
+  },
+  {
+    "Arabic": "نَهَى",
+    "Root with Vowels": "نَهَى",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to forbid, prohibit"
+  },
+  {
+    "Arabic": "يَنْهَى",
+    "Root with Vowels": "نَهَى",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to forbid, prohibit"
+  },
+  {
+    "Arabic": "انْتَهَى",
+    "Root with Vowels": "نَهَى",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to desist from, to refrain, to end"
+  },
+  {
+    "Arabic": "يَنْتَهِي",
+    "Root with Vowels": "نَهَى",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to desist from, to refrain, to end"
+  },
+  {
+    "Arabic": "هَلَكَ",
+    "Root with Vowels": "هَلَكَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to perish, die"
+  },
+  {
+    "Arabic": "يَهْلِكُ",
+    "Root with Vowels": "هَلَكَ",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to perish, die"
+  },
+  {
+    "Arabic": "أَهْلَكَ",
+    "Root with Vowels": "هَلَكَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to destroy, waste, cause to perish"
+  },
+  {
+    "Arabic": "يُهْلِكُ",
+    "Root with Vowels": "هَلَكَ",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to destroy, waste, cause to perish"
+  },
+  {
+    "Arabic": "وَجَّهَ",
+    "Root with Vowels": "وَجَهَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to turn, direct"
+  },
+  {
+    "Arabic": "يُوَجِّهُ",
+    "Root with Vowels": "وَجَهَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to turn, direct"
+  },
+  {
+    "Arabic": "وَجْهٌ",
+    "Root with Vowels": "وَجَهَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "face"
+  },
+  {
+    "Arabic": "وُجُوهٌ",
+    "Root with Vowels": "وَجَهَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "noun (pl.)",
+    "English": "faces"
+  },
+  {
+    "Arabic": "لِوَجْهِ اللَّهِ",
+    "Root with Vowels": "وَجَهَ",
+    "Root Pattern": "-",
+    "Grammatical Form": "expression",
+    "English": "for the sake of God"
+  },
+  {
+    "Arabic": "وَاحِدٌ",
+    "Root with Vowels": "وَحَدَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "noun/adjective",
+    "English": "one"
+  },
+  {
+    "Arabic": "وَاحِدَةٌ",
+    "Root with Vowels": "وَحَدَ",
+    "Root Pattern": "فَاعِلَة",
+    "Grammatical Form": "noun/adjective (f.)",
+    "English": "one (f.)"
+  },
+  {
+    "Arabic": "أَوْحَى",
+    "Root with Vowels": "وَحَى",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to reveal"
+  },
+  {
+    "Arabic": "يُوحِي",
+    "Root with Vowels": "وَحَى",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to reveal"
+  },
+  {
+    "Arabic": "وَحْيٌ",
+    "Root with Vowels": "وَحَى",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "noun",
+    "English": "revelation"
+  },
+  {
+    "Arabic": "وَفَى",
+    "Root with Vowels": "وَفَى",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to repay in full"
+  },
+  {
+    "Arabic": "يَفِي",
+    "Root with Vowels": "وَفَى",
+    "Root Pattern": "يَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to repay in full"
+  },
+  {
+    "Arabic": "أَوْفَى",
+    "Root with Vowels": "وَفَى",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to fulfil a covenant"
+  },
+  {
+    "Arabic": "",
+    "Root with Vowels": "",
+    "Root Pattern": "",
+    "Grammatical Form": "",
+    "English": ""
+  },
+  {
+    "Arabic": "",
+    "Root with Vowels": "",
+    "Root Pattern": "",
+    "Grammatical Form": "",
+    "English": ""
+  },
+  {
+    "Arabic": "",
+    "Root with Vowels": "",
+    "Root Pattern": "",
+    "Grammatical Form": "",
+    "English": ""
+  },
+  {
+    "Arabic": "يُوفِي",
+    "Root with Vowels": "وَفَى",
+    "Root Pattern": "يُفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to fulfil a covenant"
+  },
+  {
+    "Arabic": "تَوَفَّى",
+    "Root with Vowels": "وَفَى",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to take the life of someone; (in the passive) to die"
+  },
+  {
+    "Arabic": "يَتَوَفَّى",
+    "Root with Vowels": "وَفَى",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to take the life of someone; (in the passive) to die"
+  },
+  {
+    "Arabic": "تَوَكَّلَ",
+    "Root with Vowels": "وَكَلَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to depend"
+  },
+  {
+    "Arabic": "يَتَوَكَّلُ",
+    "Root with Vowels": "وَكَلَ",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to depend"
+  },
+  {
+    "Arabic": "وَكِيلٌ",
+    "Root with Vowels": "وَكَلَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "noun",
+    "English": "guardian; disposer of affairs"
+  },
+  {
+    "Arabic": "تَوَلَّى",
+    "Root with Vowels": "وَلَى",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to turn away"
+  },
+  {
+    "Arabic": "يَتَوَلَّى",
+    "Root with Vowels": "وَلَى",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to turn away"
+  },
+  {
+    "Arabic": "وَلِيٌّ",
+    "Root with Vowels": "وَلَى",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "noun",
+    "English": "friend, helper, protector"
+  },
+  {
+    "Arabic": "أَوْلِيَاءُ",
+    "Root with Vowels": "وَلَى",
+    "Root Pattern": "أَفْعِلَاء",
+    "Grammatical Form": "noun (pl.)",
+    "English": "friends, helpers, protectors"
+  },
+  {
+    "Arabic": "يَمِينٌ",
+    "Root with Vowels": "يَمَنَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "noun",
+    "English": "right; right hand; an oath"
+  },
+  {
+    "Arabic": "أَيْمَانٌ",
+    "Root with Vowels": "يَمَنَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "oaths"
+  },
+  {
+    "Arabic": "يَمِينَةٌ",
+    "Root with Vowels": "يَمَنَ",
+    "Root Pattern": "فَعِيلَة",
+    "Grammatical Form": "noun",
+    "English": "right hand"
+  },
+  {
+    "Arabic": "قَدَّمَ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to send ahead (e.g. good works before Judgment Day)"
+  },
+  {
+    "Arabic": "يُقَدِّمُ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to send ahead (e.g. good works before Judgment Day)"
+  },
+  {
+    "Arabic": "تَقَدَّمَ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to advance, go before"
+  },
+  {
+    "Arabic": "يَتَقَدَّمُ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "يَتَفَعَّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to advance, go before"
+  },
+  {
+    "Arabic": "اسْتَقْدَمَ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "اسْتَفْعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to wish to advance"
+  },
+  {
+    "Arabic": "يَسْتَقْدِمُ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "يَسْتَفْعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to wish to advance"
+  },
+  {
+    "Arabic": "قَدَمٌ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "فَعَل",
+    "Grammatical Form": "noun",
+    "English": "foot; merit"
+  },
+  {
+    "Arabic": "أَقْدَامٌ",
+    "Root with Vowels": "قَدَمَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "noun (pl.)",
+    "English": "feet; merits"
+  },
+  {
+    "Arabic": "قَرَأَ",
+    "Root with Vowels": "قَرَأَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to read"
+  },
+  {
+    "Arabic": "يَقْرَأُ",
+    "Root with Vowels": "قَرَأَ",
+    "Root Pattern": "يَفْعَلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to read"
+  },
+  {
+    "Arabic": "الْقُرْآنُ",
+    "Root with Vowels": "قَرَأَ",
+    "Root Pattern": "الْفُعْلَان",
+    "Grammatical Form": "noun",
+    "English": "the Qur'an"
+  },
+  {
+    "Arabic": "قَرُبَ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "فَعُلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to approach, draw near to"
+  },
+  {
+    "Arabic": "يَقْرُبُ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "يَفْعُلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to approach, draw near to"
+  },
+  {
+    "Arabic": "قَرَّبَ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to cause to draw near"
+  },
+  {
+    "Arabic": "يُقَرِّبُ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "يُفَعِّلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to cause to draw near"
+  },
+  {
+    "Arabic": "اقْتَرَبَ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "افْتَعَلَ",
+    "Grammatical Form": "verb (past)",
+    "English": "to draw near, approach"
+  },
+  {
+    "Arabic": "يَقْتَرِبُ",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "يَفْتَعِلُ",
+    "Grammatical Form": "verb (present)",
+    "English": "to draw near, approach"
+  },
+  {
+    "Arabic": "قُرْبَى",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "فُعْلَى",
+    "Grammatical Form": "noun",
+    "English": "close relationship"
+  },
+  {
+    "Arabic": "ذُو الْقُرْبَى",
+    "Root with Vowels": "قَرَبَ",
+    "Root Pattern": "-",
+    "Grammatical Form": "expression",
+    "English": "a relative"
+  },
+  {
+    "Arabic": "أَهْلٌ",
+    "Root with Vowels": "أَهْلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Family"
+  },
+  {
+    "Arabic": "أُو۟لَٰئِكَ",
+    "Root with Vowels": "—",
+    "Root Pattern": "—",
+    "Grammatical Form": "Demonstrative pronoun (plural)",
+    "English": "Those"
+  },
+  {
+    "Arabic": "ءَايَةٌ",
+    "Root with Vowels": "ءَيَيَ",
+    "Root Pattern": "فَعْلَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Verse"
+  },
+  {
+    "Arabic": "ءَايَاتٌ",
+    "Root with Vowels": "ءَيَيَ",
+    "Root Pattern": "فَعْلَة",
+    "Grammatical Form": "Noun (fem. plural)",
+    "English": "Verses"
+  },
+  {
+    "Arabic": "أَبٌ",
+    "Root with Vowels": "أَبَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Father"
+  },
+  {
+    "Arabic": "آبَاءُ",
+    "Root with Vowels": "أَبَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Fathers"
+  },
+  {
+    "Arabic": "أَتَى",
+    "Root with Vowels": "أَتَى",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He came"
+  },
+  {
+    "Arabic": "يَأْتِي",
+    "Root with Vowels": "أَتَى",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He comes"
+  },
+  {
+    "Arabic": "أَجْرٌ",
+    "Root with Vowels": "أَجَرَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Reward"
+  },
+  {
+    "Arabic": "أُجُورٌ",
+    "Root with Vowels": "أَجَرَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Rewards"
+  },
+  {
+    "Arabic": "أَخَذَ",
+    "Root with Vowels": "أَخَذَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He took"
+  },
+  {
+    "Arabic": "يَأْخُذُ",
+    "Root with Vowels": "أَخَذَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He takes"
+  },
+  {
+    "Arabic": "ٱتَّخَذَ",
+    "Root with Vowels": "أَخَذَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He adopted"
+  },
+  {
+    "Arabic": "يَتَّخِذُ",
+    "Root with Vowels": "أَخَذَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He adopts"
+  },
+  {
+    "Arabic": "بَصَرٌ",
+    "Root with Vowels": "بَصَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Sight"
+  },
+  {
+    "Arabic": "أَبْصَارٌ",
+    "Root with Vowels": "بَصَرَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Sights"
+  },
+  {
+    "Arabic": "بَصِيرٌ",
+    "Root with Vowels": "بَصَرَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Adjective (active participle)",
+    "English": "All-Seeing"
+  },
+  {
+    "Arabic": "الْآخِرَةُ",
+    "Root with Vowels": "أَخَرَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "The Hereafter"
+  },
+  {
+    "Arabic": "بَعْدَ",
+    "Root with Vowels": "بَعَدَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Preposition",
+    "English": "After"
+  },
+  {
+    "Arabic": "بَعِيدٌ",
+    "Root with Vowels": "بَعَدَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Adjective",
+    "English": "Far"
+  },
+  {
+    "Arabic": "ءَاخَرٌ",
+    "Root with Vowels": "أَخَرَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "Adjective (masc. singular)",
+    "English": "Other"
+  },
+  {
+    "Arabic": "ءَاخَرُونَ",
+    "Root with Vowels": "أَخَرَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "Adjective (masc. plural)",
+    "English": "Others"
+  },
+  {
+    "Arabic": "أُخْرَى",
+    "Root with Vowels": "أَخَرَ",
+    "Root Pattern": "فُعْلَى",
+    "Grammatical Form": "Adjective (fem. singular)",
+    "English": "Other (fem.)"
+  },
+  {
+    "Arabic": "بَعْضٌ",
+    "Root with Vowels": "بَعَضَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Some"
+  },
+  {
+    "Arabic": "الأَرْضُ",
+    "Root with Vowels": "أَرَضَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "The earth"
+  },
+  {
+    "Arabic": "بَيَّنَ",
+    "Root with Vowels": "بَيَنَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He clarified"
+  },
+  {
+    "Arabic": "يُبَيِّنُ",
+    "Root with Vowels": "بَيَنَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He clarifies"
+  },
+  {
+    "Arabic": "بَيِّنَاتٌ",
+    "Root with Vowels": "بَيَنَ",
+    "Root Pattern": "فَعِّيلَات",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Clear signs"
+  },
+  {
+    "Arabic": "إِلٰهٌ",
+    "Root with Vowels": "أَلَهَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "Noun (singular)",
+    "English": "God"
+  },
+  {
+    "Arabic": "آلِهَةٌ",
+    "Root with Vowels": "أَلَهَ",
+    "Root Pattern": "أَفْعِلَة",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Gods"
+  },
+  {
+    "Arabic": "اللَّهُ",
+    "Root with Vowels": "أَلَهَ",
+    "Root Pattern": "—",
+    "Grammatical Form": "Proper noun",
+    "English": "Allah"
+  },
+  {
+    "Arabic": "ابْنٌ",
+    "Root with Vowels": "بَنَوَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Son"
+  },
+  {
+    "Arabic": "أَبْنَاءٌ",
+    "Root with Vowels": "بَنَوَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Sons"
+  },
+  {
+    "Arabic": "بَنُونَ",
+    "Root with Vowels": "بَنَوَ",
+    "Root Pattern": "فَعُول",
+    "Grammatical Form": "Noun (plural masc.)",
+    "English": "Sons"
+  },
+  {
+    "Arabic": "بَنِينَ",
+    "Root with Vowels": "بَنَوَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Noun (plural masc. acc.)",
+    "English": "Sons"
+  },
+  {
+    "Arabic": "بَنَاتٌ",
+    "Root with Vowels": "بَنَوَ",
+    "Root Pattern": "فَعَلات",
+    "Grammatical Form": "Noun (plural fem.)",
+    "English": "Daughters"
+  },
+  {
+    "Arabic": "أَمِنَ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was secure"
+  },
+  {
+    "Arabic": "يَأْمَنُ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is secure"
+  },
+  {
+    "Arabic": "أَمِينٌ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Adjective",
+    "English": "Trustworthy"
+  },
+  {
+    "Arabic": "ءَمَنَ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He believed"
+  },
+  {
+    "Arabic": "يُؤْمِنُ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He believes"
+  },
+  {
+    "Arabic": "مُؤْمِنٌ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Noun (active participle masc.)",
+    "English": "Believer (male)"
+  },
+  {
+    "Arabic": "مُؤْمِنُونَ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Noun (masc. plural)",
+    "English": "Believers (male)"
+  },
+  {
+    "Arabic": "مُؤْمِنَةٌ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Noun (active participle fem.)",
+    "English": "Believer (female)"
+  },
+  {
+    "Arabic": "مُؤْمِنَاتٌ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Noun (fem. plural)",
+    "English": "Believers (female)"
+  },
+  {
+    "Arabic": "إِيمَانٌ",
+    "Root with Vowels": "أَمَنَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Faith"
+  },
+  {
+    "Arabic": "إِنْسَانُ",
+    "Root with Vowels": "أَنَسَ",
+    "Root Pattern": "فِعْلَان",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Human being"
+  },
+  {
+    "Arabic": "نَاسٌ",
+    "Root with Vowels": "أَنَسَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "Noun (collective)",
+    "English": "Mankind"
+  },
+  {
+    "Arabic": "حَيَاةٌ",
+    "Root with Vowels": "حَيَيَ",
+    "Root Pattern": "فَعَالَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Life"
+  },
+  {
+    "Arabic": "حَىٌّ",
+    "Root with Vowels": "حَيَيَ",
+    "Root Pattern": "فَعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Living being"
+  },
+  {
+    "Arabic": "أَحْيَاءٌ",
+    "Root with Vowels": "حَيَيَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Living beings"
+  },
+  {
+    "Arabic": "الْحَيُّ",
+    "Root with Vowels": "حَيَيَ",
+    "Root Pattern": "فَعِل",
+    "Grammatical Form": "Divine name",
+    "English": "The Ever-Living"
+  },
+  {
+    "Arabic": "أَحْيَا",
+    "Root with Vowels": "حَيَيَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He gave life"
+  },
+  {
+    "Arabic": "يُحْيِي",
+    "Root with Vowels": "حَيَيَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He gives life"
+  },
+  {
+    "Arabic": "خَرَجَ",
+    "Root with Vowels": "خَرَجَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He went out"
+  },
+  {
+    "Arabic": "يَخْرُجُ",
+    "Root with Vowels": "خَرَجَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He goes out"
+  },
+  {
+    "Arabic": "خُرُوجٌ",
+    "Root with Vowels": "خَرَجَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Exit"
+  },
+  {
+    "Arabic": "أَخْرَجَ",
+    "Root with Vowels": "خَرَجَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He brought forth"
+  },
+  {
+    "Arabic": "يُخْرِجُ",
+    "Root with Vowels": "خَرَجَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He brings forth"
+  },
+  {
+    "Arabic": "إِخْرَاجٌ",
+    "Root with Vowels": "خَرَجَ",
+    "Root Pattern": "إِفْعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Expulsion"
+  },
+  {
+    "Arabic": "خَلَفَ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was behind"
+  },
+  {
+    "Arabic": "يَخْلُفُ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is behind"
+  },
+  {
+    "Arabic": "خَلْفَ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Preposition",
+    "English": "Behind"
+  },
+  {
+    "Arabic": "خَلَّفَ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He appointed as successor"
+  },
+  {
+    "Arabic": "يُخَلِّفُ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He appoints as successor"
+  },
+  {
+    "Arabic": "خَالَفَ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَاعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He disagreed"
+  },
+  {
+    "Arabic": "يُخَالِفُ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "فَاعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He disagrees"
+  },
+  {
+    "Arabic": "اخْتَلَفَ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Verb (past)",
+    "English": "He differed"
+  },
+  {
+    "Arabic": "يَخْتَلِفُ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Verb (present)",
+    "English": "He differs"
+  },
+  {
+    "Arabic": "اخْتِلَافٌ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Disagreement"
+  },
+  {
+    "Arabic": "اسْتَخْلَفَ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "X",
+    "Grammatical Form": "Verb (past)",
+    "English": "He appointed as successor"
+  },
+  {
+    "Arabic": "يَسْتَخْلِفُ",
+    "Root with Vowels": "خَلَفَ",
+    "Root Pattern": "X",
+    "Grammatical Form": "Verb (present)",
+    "English": "He appoints as successor"
+  },
+  {
+    "Arabic": "خَلَقَ",
+    "Root with Vowels": "خَلَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He created"
+  },
+  {
+    "Arabic": "يَخْلُقُ",
+    "Root with Vowels": "خَلَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He creates"
+  },
+  {
+    "Arabic": "خَلْقٌ",
+    "Root with Vowels": "خَلَقَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Creation"
+  },
+  {
+    "Arabic": "خَالِقٌ",
+    "Root with Vowels": "خَلَقَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Creator"
+  },
+  {
+    "Arabic": "الْخَالِقُ",
+    "Root with Vowels": "خَلَقَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Divine name",
+    "English": "The Creator"
+  },
+  {
+    "Arabic": "خَافَ",
+    "Root with Vowels": "خَوَفَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He feared"
+  },
+  {
+    "Arabic": "يَخَافُ",
+    "Root with Vowels": "خَوَفَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He fears"
+  },
+  {
+    "Arabic": "خَوْفٌ",
+    "Root with Vowels": "خَوَفَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Fear"
+  },
+  {
+    "Arabic": "حِكْمَةٌ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فِعْلَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Wisdom"
+  },
+  {
+    "Arabic": "الْحَكِيمُ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Divine name",
+    "English": "The Most Wise"
+  },
+  {
+    "Arabic": "حَكَمَ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He judged"
+  },
+  {
+    "Arabic": "يَحْكُمُ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He judges"
+  },
+  {
+    "Arabic": "حُكْمٌ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فُعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Judgment"
+  },
+  {
+    "Arabic": "جَزَى",
+    "Root with Vowels": "جَزَيَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He rewarded"
+  },
+  {
+    "Arabic": "يَجْزِي",
+    "Root with Vowels": "جَزَيَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He rewards"
+  },
+  {
+    "Arabic": "جَزَاءٌ",
+    "Root with Vowels": "جَزَيَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Reward"
+  },
+  {
+    "Arabic": "جَعَلَ",
+    "Root with Vowels": "جَعَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He made"
+  },
+  {
+    "Arabic": "يَجْعَلُ",
+    "Root with Vowels": "جَعَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He makes"
+  },
+  {
+    "Arabic": "جَمَعَ",
+    "Root with Vowels": "جَمَعَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He gathered"
+  },
+  {
+    "Arabic": "يَجْمَعُ",
+    "Root with Vowels": "جَمَعَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He gathers"
+  },
+  {
+    "Arabic": "جَمِيعًا",
+    "Root with Vowels": "جَمَعَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Adverbial noun",
+    "English": "Together"
+  },
+  {
+    "Arabic": "أَجْمَعِينَ",
+    "Root with Vowels": "جَمَعَ",
+    "Root Pattern": "أَفْعَلِين",
+    "Grammatical Form": "Noun (plural)",
+    "English": "All together"
+  },
+  {
+    "Arabic": "جَنَّةٌ",
+    "Root with Vowels": "جَنَنَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Garden"
+  },
+  {
+    "Arabic": "جَنَّاتٌ",
+    "Root with Vowels": "جَنَنَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Gardens"
+  },
+  {
+    "Arabic": "الْجَنَّةُ",
+    "Root with Vowels": "جَنَنَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Proper noun",
+    "English": "Paradise"
+  },
+  {
+    "Arabic": "جَاءَ",
+    "Root with Vowels": "جَيَءَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He came"
+  },
+  {
+    "Arabic": "يَجِيءُ",
+    "Root with Vowels": "جَيَءَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He comes"
+  },
+  {
+    "Arabic": "حَتَّى",
+    "Root with Vowels": "حَتَيَ",
+    "Root Pattern": "—",
+    "Grammatical Form": "Particle",
+    "English": "Until"
+  },
+  {
+    "Arabic": "حَسِبَ",
+    "Root with Vowels": "حَسَبَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He thought"
+  },
+  {
+    "Arabic": "يَحْسَبُ",
+    "Root with Vowels": "حَسَبَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He thinks"
+  },
+  {
+    "Arabic": "حِسَابٌ",
+    "Root with Vowels": "حَسَبَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Account"
+  },
+  {
+    "Arabic": "حَسَنَ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was good"
+  },
+  {
+    "Arabic": "حَسَنَةٌ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَعَلَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Good deed"
+  },
+  {
+    "Arabic": "حَسَنَاتٌ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَعَلَة",
+    "Grammatical Form": "Noun (fem. plural)",
+    "English": "Good deeds"
+  },
+  {
+    "Arabic": "أَحْسَنُ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "Adjective (comparative)",
+    "English": "Better"
+  },
+  {
+    "Arabic": "أَحْسَنَ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He did good"
+  },
+  {
+    "Arabic": "يُحْسِنُ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He does good"
+  },
+  {
+    "Arabic": "مُحْسِنٌ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle masc.)",
+    "English": "Doer of good"
+  },
+  {
+    "Arabic": "مُحْسِنُونَ",
+    "Root with Vowels": "حَسَنَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (masc. plural)",
+    "English": "Doers of good"
+  },
+  {
+    "Arabic": "حَقٌّ",
+    "Root with Vowels": "حَقَقَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Truth"
+  },
+  {
+    "Arabic": "الْحَقُّ",
+    "Root with Vowels": "حَقَقَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Divine name",
+    "English": "The Truth"
+  },
+  {
+    "Arabic": "أَحَقُّ",
+    "Root with Vowels": "حَقَقَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "Adjective (comparative)",
+    "English": "More deserving"
+  },
+  {
+    "Arabic": "حَكَمَ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He judged"
+  },
+  {
+    "Arabic": "يَحْكُمُ",
+    "Root with Vowels": "حَكَمَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He judges"
+  },
+  {
+    "Arabic": "خَافَ",
+    "Root with Vowels": "خَوَفَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He feared"
+  },
+  {
+    "Arabic": "يَخَافُ",
+    "Root with Vowels": "خَوَفَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He fears"
+  },
+  {
+    "Arabic": "خَوْفٌ",
+    "Root with Vowels": "خَوَفَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Fear"
+  },
+  {
+    "Arabic": "رَأْيٌ",
+    "Root with Vowels": "رَأَيَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Opinion"
+  },
+  {
+    "Arabic": "أَرَى",
+    "Root with Vowels": "رَأَيَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He showed"
+  },
+  {
+    "Arabic": "يُرِي",
+    "Root with Vowels": "رَأَيَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He shows"
+  },
+  {
+    "Arabic": "خَيْرٌ",
+    "Root with Vowels": "خَيَرَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Good"
+  },
+  {
+    "Arabic": "خَيْرٌ مِن",
+    "Root with Vowels": "خَيَرَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Comparative phrase",
+    "English": "Better than"
+  },
+  {
+    "Arabic": "رِيَاءٌ",
+    "Root with Vowels": "رَأَيَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Ostentation"
+  },
+  {
+    "Arabic": "خَيْرَاتٌ",
+    "Root with Vowels": "خَيَرَ",
+    "Root Pattern": "فَعْلَات",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Good deeds"
+  },
+  {
+    "Arabic": "رَبٌّ",
+    "Root with Vowels": "رَبَبَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Lord"
+  },
+  {
+    "Arabic": "رَجَعَ",
+    "Root with Vowels": "رَجَعَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He returned"
+  },
+  {
+    "Arabic": "يُرْجِعُ",
+    "Root with Vowels": "رَجَعَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He returns (transitive)"
+  },
+  {
+    "Arabic": "مَرْجِعٌ",
+    "Root with Vowels": "رَجَعَ",
+    "Root Pattern": "مَفْعِل",
+    "Grammatical Form": "Noun (place/time)",
+    "English": "A return"
+  },
+  {
+    "Arabic": "دَخَلَ",
+    "Root with Vowels": "دَخَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He entered"
+  },
+  {
+    "Arabic": "يَدْخُلُ",
+    "Root with Vowels": "دَخَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He enters"
+  },
+  {
+    "Arabic": "أَدْخَلَ",
+    "Root with Vowels": "دَخَلَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He caused to enter"
+  },
+  {
+    "Arabic": "يُدْخِلُ",
+    "Root with Vowels": "دَخَلَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He causes to enter"
+  },
+  {
+    "Arabic": "رَحِمَ",
+    "Root with Vowels": "رَحَمَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was merciful"
+  },
+  {
+    "Arabic": "يَرْحَمُ",
+    "Root with Vowels": "رَحَمَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is merciful"
+  },
+  {
+    "Arabic": "رَحْمَةٌ",
+    "Root with Vowels": "رَحَمَ",
+    "Root Pattern": "فَعْلَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Mercy"
+  },
+  {
+    "Arabic": "الرَّحْمَنُ",
+    "Root with Vowels": "رَحَمَ",
+    "Root Pattern": "فَعْلان",
+    "Grammatical Form": "Divine name",
+    "English": "The Most Gracious"
+  },
+  {
+    "Arabic": "الرَّحِيمُ",
+    "Root with Vowels": "رَحَمَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Divine name",
+    "English": "The Most Merciful"
+  },
+  {
+    "Arabic": "الدُّنْيَا",
+    "Root with Vowels": "دَنَوَ",
+    "Root Pattern": "فُعْلَى",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "The world"
+  },
+  {
+    "Arabic": "حَيَاةُ الدُّنْيَا",
+    "Root with Vowels": "ح-ي-ي / د-ن-و",
+    "Root Pattern": "فَعَالَة + فُعْلَى",
+    "Grammatical Form": "Phrase (noun + genitive)",
+    "English": "The life of this world"
+  },
+  {
+    "Arabic": "رَزَقَ",
+    "Root with Vowels": "رَزَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He provided"
+  },
+  {
+    "Arabic": "يَرْزُقُ",
+    "Root with Vowels": "رَزَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He provides"
+  },
+  {
+    "Arabic": "رِزْقٌ",
+    "Root with Vowels": "رَزَقَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Sustenance"
+  },
+  {
+    "Arabic": "الرَّزَّاقُ",
+    "Root with Vowels": "رَزَقَ",
+    "Root Pattern": "فَعَّال",
+    "Grammatical Form": "Divine name",
+    "English": "The Provider"
+  },
+  {
+    "Arabic": "دُونَ",
+    "Root with Vowels": "دَوَنَ",
+    "Root Pattern": "—",
+    "Grammatical Form": "Preposition",
+    "English": "Without"
+  },
+  {
+    "Arabic": "الدِّينُ",
+    "Root with Vowels": "دَيَنَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Religion"
+  },
+  {
+    "Arabic": "دَيْنٌ",
+    "Root with Vowels": "دَيَنَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Debt"
+  },
+  {
+    "Arabic": "أَرْسَلَ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He sent"
+  },
+  {
+    "Arabic": "يُرْسِلُ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He sends"
+  },
+  {
+    "Arabic": "مُرْسَلٌ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "مُفْعَل",
+    "Grammatical Form": "Passive participle (singular)",
+    "English": "Messenger (passive)"
+  },
+  {
+    "Arabic": "مُرْسَلُونَ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "مُفْعَل",
+    "Grammatical Form": "Passive participle (plural)",
+    "English": "Messengers (passive)"
+  },
+  {
+    "Arabic": "رَسُولٌ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "فَعُول",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Messenger"
+  },
+  {
+    "Arabic": "رُسُلٌ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "فُعُل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Messengers"
+  },
+  {
+    "Arabic": "رِسَالَةٌ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "فِعَالَة",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Message"
+  },
+  {
+    "Arabic": "رِسَالَاتٌ",
+    "Root with Vowels": "رَسَلَ",
+    "Root Pattern": "فِعَالَة",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Messages"
+  },
+  {
+    "Arabic": "ذَكَرَ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He mentioned"
+  },
+  {
+    "Arabic": "يَذْكُرُ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He mentions"
+  },
+  {
+    "Arabic": "ذِكْرٌ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Mention"
+  },
+  {
+    "Arabic": "ذَكَّرَ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He reminded"
+  },
+  {
+    "Arabic": "يُذَكِّرُ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He reminds"
+  },
+  {
+    "Arabic": "تَذَكَّرَ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He reminded himself"
+  },
+  {
+    "Arabic": "يَتَذَكَّرُ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He reminds himself"
+  },
+  {
+    "Arabic": "ذَكَرٌ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Noun (masc. singular)",
+    "English": "Male"
+  },
+  {
+    "Arabic": "ذُكُورٌ",
+    "Root with Vowels": "ذَكَرَ",
+    "Root Pattern": "فُعُول",
+    "Grammatical Form": "Noun (masc. plural)",
+    "English": "Males"
+  },
+  {
+    "Arabic": "سَأَلَ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He asked"
+  },
+  {
+    "Arabic": "يَسْأَلُ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He asks"
+  },
+  {
+    "Arabic": "سُؤَالٌ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "فُعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Question"
+  },
+  {
+    "Arabic": "سَائِلٌ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle masc.)",
+    "English": "Questioner"
+  },
+  {
+    "Arabic": "سَائِلُونَ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (masc. plural)",
+    "English": "Questioners"
+  },
+  {
+    "Arabic": "مَسْؤُولٌ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "مَفْعُول",
+    "Grammatical Form": "Passive participle",
+    "English": "One questioned"
+  },
+  {
+    "Arabic": "مَسْؤُولُونَ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "مَفْعُول",
+    "Grammatical Form": "Passive participle plural",
+    "English": "Responsible persons"
+  },
+  {
+    "Arabic": "تَسَاءَلَ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "تَفَاعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "They asked one another"
+  },
+  {
+    "Arabic": "يَتَسَاءَلُ",
+    "Root with Vowels": "سَأَلَ",
+    "Root Pattern": "تَفَاعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "They ask one another"
+  },
+  {
+    "Arabic": "ذُو / ذَا / ذِي",
+    "Root with Vowels": "—",
+    "Root Pattern": "—",
+    "Grammatical Form": "Possessive particle",
+    "English": "Possessor (nom./acc./gen.)"
+  },
+  {
+    "Arabic": "رَأَى",
+    "Root with Vowels": "رَأَيَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He saw"
+  },
+  {
+    "Arabic": "يَرَى",
+    "Root with Vowels": "رَأَيَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He sees"
+  },
+  {
+    "Arabic": "شَهِدَ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He witnessed"
+  },
+  {
+    "Arabic": "يَشْهَدُ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He witnesses"
+  },
+  {
+    "Arabic": "أَشْهَدَ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He made witness"
+  },
+  {
+    "Arabic": "يُشْهِدُ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He makes witness"
+  },
+  {
+    "Arabic": "اِسْتَشْهَدَ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "X",
+    "Grammatical Form": "Verb (past)",
+    "English": "He called as witness"
+  },
+  {
+    "Arabic": "شَهَادَةٌ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فَعَالَة",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Testimony"
+  },
+  {
+    "Arabic": "شَاهِدٌ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Witness"
+  },
+  {
+    "Arabic": "شَاهِدُونَ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Witnesses"
+  },
+  {
+    "Arabic": "شَهِيدٌ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Noun",
+    "English": "Martyr"
+  },
+  {
+    "Arabic": "شُهَدَاءُ",
+    "Root with Vowels": "شَهَدَ",
+    "Root Pattern": "فُعَلَاء",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Martyrs"
+  },
+  {
+    "Arabic": "أَسْلَمَ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He submitted"
+  },
+  {
+    "Arabic": "يُسْلِمُ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He submits"
+  },
+  {
+    "Arabic": "إِسْلَامٌ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "إِفْعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Submission"
+  },
+  {
+    "Arabic": "الْإِسْلَامُ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "إِفْعَال",
+    "Grammatical Form": "Proper noun",
+    "English": "Islam"
+  },
+  {
+    "Arabic": "مُسْلِمٌ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "مُفْعِل",
+    "Grammatical Form": "Noun (active participle masc.)",
+    "English": "Muslim (male)"
+  },
+  {
+    "Arabic": "مُسْلِمُونَ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "مُفْعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Muslims (male)"
+  },
+  {
+    "Arabic": "مُسْلِمَةٌ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "مُفْعِلَة",
+    "Grammatical Form": "Noun (active participle fem.)",
+    "English": "Muslimah"
+  },
+  {
+    "Arabic": "مُسْلِمَاتٌ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "مُفْعِلَة",
+    "Grammatical Form": "Noun (plural fem.)",
+    "English": "Muslim women"
+  },
+  {
+    "Arabic": "سَلَامٌ",
+    "Root with Vowels": "سَلَمَ",
+    "Root Pattern": "فَعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Peace"
+  },
+  {
+    "Arabic": "شَاءَ",
+    "Root with Vowels": "شَيَءَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He willed"
+  },
+  {
+    "Arabic": "يَشَاءُ",
+    "Root with Vowels": "شَيَءَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He wills"
+  },
+  {
+    "Arabic": "سَمِعَ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He heard"
+  },
+  {
+    "Arabic": "يَسْمَعُ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He hears"
+  },
+  {
+    "Arabic": "سَمْعٌ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Hearing"
+  },
+  {
+    "Arabic": "السَّمِيعُ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Divine name",
+    "English": "The All-Hearing"
+  },
+  {
+    "Arabic": "اِسْتَمَعَ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Verb (past)",
+    "English": "He listened"
+  },
+  {
+    "Arabic": "يَسْتَمِعُ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Verb (present)",
+    "English": "He listens"
+  },
+  {
+    "Arabic": "مُسْتَمِعٌ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Listener"
+  },
+  {
+    "Arabic": "مُسْتَمِعُونَ",
+    "Root with Vowels": "سَمَعَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Listeners"
+  },
+  {
+    "Arabic": "صَبَرَ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was patient"
+  },
+  {
+    "Arabic": "يَصْبِرُ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is patient"
+  },
+  {
+    "Arabic": "صَبْرٌ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Patience"
+  },
+  {
+    "Arabic": "صَابِرٌ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle masc.)",
+    "English": "Steadfast person (male)"
+  },
+  {
+    "Arabic": "صَابِرُونَ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Steadfast people (male)"
+  },
+  {
+    "Arabic": "صَابِرَةٌ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَاعِلَة",
+    "Grammatical Form": "Noun (active participle fem.)",
+    "English": "Steadfast person (female)"
+  },
+  {
+    "Arabic": "صَابِرَاتٌ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَاعِلَة",
+    "Grammatical Form": "Noun (plural fem.)",
+    "English": "Steadfast people (female)"
+  },
+  {
+    "Arabic": "صَبَّارٌ",
+    "Root with Vowels": "صَبَرَ",
+    "Root Pattern": "فَعَّال",
+    "Grammatical Form": "Noun (intensive)",
+    "English": "Very steadfast person"
+  },
+  {
+    "Arabic": "سَاءَ",
+    "Root with Vowels": "سَوَءَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was evil"
+  },
+  {
+    "Arabic": "يَسُوءُ",
+    "Root with Vowels": "سَوَءَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is evil"
+  },
+  {
+    "Arabic": "سُوءٌ",
+    "Root with Vowels": "سَوَءَ",
+    "Root Pattern": "فُعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Evil"
+  },
+  {
+    "Arabic": "سَيِّئَةٌ",
+    "Root with Vowels": "سَوَءَ",
+    "Root Pattern": "فَعِيلَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Evil deed"
+  },
+  {
+    "Arabic": "سَيِّئَاتٌ",
+    "Root with Vowels": "سَوَءَ",
+    "Root Pattern": "فَعِيلَة",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Evil deeds"
+  },
+  {
+    "Arabic": "صَدَقَ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He spoke the truth"
+  },
+  {
+    "Arabic": "يَصْدُقُ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He speaks the truth"
+  },
+  {
+    "Arabic": "صِدْقٌ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Truthfulness"
+  },
+  {
+    "Arabic": "صَادِقٌ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Truthful person (male)"
+  },
+  {
+    "Arabic": "صَادِقُونَ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Truthful people (male)"
+  },
+  {
+    "Arabic": "صَدَقَةٌ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فَعَلَة",
+    "Grammatical Form": "Noun (fem. singular)",
+    "English": "Charity"
+  },
+  {
+    "Arabic": "صَدَقَاتٌ",
+    "Root with Vowels": "صَدَقَ",
+    "Root Pattern": "فَعَلَة",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Charities"
+  },
+  {
+    "Arabic": "صَلَحَ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was righteous"
+  },
+  {
+    "Arabic": "أَصْلَحَ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He reformed"
+  },
+  {
+    "Arabic": "يُصْلِحُ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He reforms"
+  },
+  {
+    "Arabic": "إِصْلَاحٌ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "إِفْعَال",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Reform"
+  },
+  {
+    "Arabic": "صَالِحٌ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Righteous person (male)"
+  },
+  {
+    "Arabic": "صَالِحُونَ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Righteous people (male)"
+  },
+  {
+    "Arabic": "الصَّالِحَاتُ",
+    "Root with Vowels": "صَلَحَ",
+    "Root Pattern": "فَاعِلَات",
+    "Grammatical Form": "Noun (plural fem.)",
+    "English": "Righteous deeds"
+  },
+  {
+    "Arabic": "أَشْرَكَ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He associated (others with God)"
+  },
+  {
+    "Arabic": "يُشْرِكُ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He associates (others with God)"
+  },
+  {
+    "Arabic": "شِرْكٌ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Polytheism"
+  },
+  {
+    "Arabic": "شَرِيكٌ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Partner"
+  },
+  {
+    "Arabic": "شُرَكَاءُ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "فُعَلَاء",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Partners"
+  },
+  {
+    "Arabic": "مُشْرِكٌ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "مُفْعِل",
+    "Grammatical Form": "Noun (active participle masc.)",
+    "English": "Polytheist (male)"
+  },
+  {
+    "Arabic": "مُشْرِكُونَ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "مُفْعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Polytheists (male)"
+  },
+  {
+    "Arabic": "مُشْرِكَةٌ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "مُفْعِلَة",
+    "Grammatical Form": "Noun (active participle fem.)",
+    "English": "Polytheist (female)"
+  },
+  {
+    "Arabic": "مُشْرِكَاتٌ",
+    "Root with Vowels": "شَرَكَ",
+    "Root Pattern": "مُفْعِلَة",
+    "Grammatical Form": "Noun (plural fem.)",
+    "English": "Polytheists (female)"
+  },
+  {
+    "Arabic": "عِبَادَةٌ",
+    "Root with Vowels": "عَبَدَ",
+    "Root Pattern": "فِعَالَة",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Worship"
+  },
+  {
+    "Arabic": "عَبَدَ",
+    "Root with Vowels": "عَبَدَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He worshipped"
+  },
+  {
+    "Arabic": "يَعْبُدُ",
+    "Root with Vowels": "عَبَدَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He worships"
+  },
+  {
+    "Arabic": "عَبْدٌ",
+    "Root with Vowels": "عَبَدَ",
+    "Root Pattern": "فَعْل",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Servant"
+  },
+  {
+    "Arabic": "عِبَادٌ",
+    "Root with Vowels": "عَبَدَ",
+    "Root Pattern": "فِعَال",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Servants"
+  },
+  {
+    "Arabic": "عَبِيدٌ",
+    "Root with Vowels": "عَبَدَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Slaves"
+  },
+  {
+    "Arabic": "اعْتَدَى",
+    "Root with Vowels": "عَدَوَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Verb (past)",
+    "English": "He transgressed"
+  },
+  {
+    "Arabic": "يَعْتَدِي",
+    "Root with Vowels": "عَدَوَ",
+    "Root Pattern": "VIII",
+    "Grammatical Form": "Verb (present)",
+    "English": "He transgresses"
+  },
+  {
+    "Arabic": "عَدَاوَةٌ",
+    "Root with Vowels": "عَدَوَ",
+    "Root Pattern": "فَعَالَة",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Enmity"
+  },
+  {
+    "Arabic": "عَدُوٌّ",
+    "Root with Vowels": "عَدَوَ",
+    "Root Pattern": "فَعُول",
+    "Grammatical Form": "Noun (singular)",
+    "English": "Enemy"
+  },
+  {
+    "Arabic": "أَعْدَاءٌ",
+    "Root with Vowels": "عَدَوَ",
+    "Root Pattern": "أَفْعَال",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Enemies"
+  },
+  {
+    "Arabic": "ظَلَمَ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He wronged"
+  },
+  {
+    "Arabic": "يَظْلِمُ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He wrongs"
+  },
+  {
+    "Arabic": "ظُلْمٌ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "فُعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Injustice"
+  },
+  {
+    "Arabic": "ظَالِمٌ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Wrongdoer"
+  },
+  {
+    "Arabic": "ظَالِمُونَ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Wrongdoers"
+  },
+  {
+    "Arabic": "أَظْلَمَ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He darkened"
+  },
+  {
+    "Arabic": "يُظْلِمُ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "أَفْعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He darkens"
+  },
+  {
+    "Arabic": "ظُلُمَاتٌ",
+    "Root with Vowels": "ظَلَمَ",
+    "Root Pattern": "فُعُلَات",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Darknesses"
+  },
+  {
+    "Arabic": "عَلِمَ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He knew"
+  },
+  {
+    "Arabic": "يَعْلَمُ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فَعِلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He knows"
+  },
+  {
+    "Arabic": "عِلْمٌ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فِعْل",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Knowledge"
+  },
+  {
+    "Arabic": "عَالِمٌ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فَاعِل",
+    "Grammatical Form": "Noun (active participle)",
+    "English": "Scholar"
+  },
+  {
+    "Arabic": "عُلَمَاءُ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فُعَلَاء",
+    "Grammatical Form": "Noun (plural)",
+    "English": "Scholars"
+  },
+  {
+    "Arabic": "أَعْلَمُ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "Adjective (comparative)",
+    "English": "More knowledgeable"
+  },
+  {
+    "Arabic": "مَعْلُومٌ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "مَفْعُول",
+    "Grammatical Form": "Passive participle",
+    "English": "Known"
+  },
+  {
+    "Arabic": "الْعَلِيمُ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Divine name",
+    "English": "The All-Knowing"
+  },
+  {
+    "Arabic": "عَلَّمَ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He taught"
+  },
+  {
+    "Arabic": "يُعَلِّمُ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He teaches"
+  },
+  {
+    "Arabic": "تَعَلَّمَ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He learned"
+  },
+  {
+    "Arabic": "يَتَعَلَّمُ",
+    "Root with Vowels": "عَلَمَ",
+    "Root Pattern": "تَفَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He learns"
+  },
+  {
+    "Arabic": "اسْتَكْبَرَ",
+    "Root with Vowels": "كَبَرَ",
+    "Root Pattern": "X",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was arrogant"
+  },
+  {
+    "Arabic": "يَسْتَكْبِرُ",
+    "Root with Vowels": "كَبَرَ",
+    "Root Pattern": "X",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is arrogant"
+  },
+  {
+    "Arabic": "اسْتِكْبَارٌ",
+    "Root with Vowels": "كَبَرَ",
+    "Root Pattern": "X",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Arrogance"
+  },
+  {
+    "Arabic": "كَبُرَ",
+    "Root with Vowels": "كَبَرَ",
+    "Root Pattern": "فَعُلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was great"
+  },
+  {
+    "Arabic": "كَبِيرٌ",
+    "Root with Vowels": "كَبَرَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Adjective",
+    "English": "Great"
+  },
+  {
+    "Arabic": "أَكْبَرُ",
+    "Root with Vowels": "كَبَرَ",
+    "Root Pattern": "أَفْعَل",
+    "Grammatical Form": "Adjective (comparative)",
+    "English": "Greater"
+  },
+  {
+    "Arabic": "قَدَرَ",
+    "Root with Vowels": "قَدَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He was able"
+  },
+  {
+    "Arabic": "يَقْدِرُ",
+    "Root with Vowels": "قَدَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He is able"
+  },
+  {
+    "Arabic": "قَدَّرَ",
+    "Root with Vowels": "قَدَرَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (past)",
+    "English": "He determined"
+  },
+  {
+    "Arabic": "يُقَدِّرُ",
+    "Root with Vowels": "قَدَرَ",
+    "Root Pattern": "فَعَّلَ",
+    "Grammatical Form": "Verb (present)",
+    "English": "He determines"
+  },
+  {
+    "Arabic": "قَدَرٌ",
+    "Root with Vowels": "قَدَرَ",
+    "Root Pattern": "فَعَلَ",
+    "Grammatical Form": "Noun (verbal noun)",
+    "English": "Destiny"
+  },
+  {
+    "Arabic": "الْقَدِيرُ",
+    "Root with Vowels": "قَدَرَ",
+    "Root Pattern": "فَعِيل",
+    "Grammatical Form": "Divine name",
+    "English": "The All-Powerful"
+  }
+]
+
+
+  let quizWords = [];
+  let mastered = [];
+  let wrongCount = 0;
+  let currentIdx = 0, currentQ = null, answered = false, wrongThisQuestion = false;
+  const totalQuestions = 10;
+
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  function startQuiz() {
+    quizWords = shuffle([...wordList]).slice(0, totalQuestions);
+    mastered = [];
+    wrongCount = 0;
+    currentIdx = 0;
+    showQuestion();
+  }
+
+  function updateStats() {
+    document.getElementById('stats').textContent =
+      `Answered: ${currentIdx} / ${totalQuestions} | Mastered: ${mastered.length} | Wrong answers: ${wrongCount}`;
+    document.getElementById('progress').style.width = ((currentIdx/totalQuestions)*100) + '%';
+  }
+
+  function pickQuestion() {
+    if (currentIdx >= totalQuestions) return null;
+    const word = quizWords[currentIdx];
+    const qType = Math.ceil(Math.random()*5);
+    let question = {}, choices = [], answer = "";
+
+    if (qType === 1) {
+      question.text = `What is the meaning of <b style="font-size:2em;color:#16a085">${word.Arabic}</b>?`;
+      answer = word.English;
+      choices = shuffle(wordList.map(w => w.English).filter(e => e !== answer)).slice(0,3);
+      choices.push(answer);
+      choices = shuffle(choices);
+    } else if (qType === 2) {
+      question.text = `Which Arabic word means <b style="color:#34495e">${word.English}</b>?`;
+      answer = word.Arabic;
+      choices = shuffle(wordList.map(w => w.Arabic).filter(a => a !== answer)).slice(0,3);
+      choices.push(answer);
+      choices = shuffle(choices);
+    } else if (qType === 3) {
+      question.text = `Select the correct English for <b style="font-size:2em;color:#16a085">${word.Arabic}</b>:`;
+      answer = word.English;
+      choices = shuffle(wordList.map(w => w.English).filter(e => e !== answer)).slice(0,3);
+      choices.push(answer);
+      choices = shuffle(choices);
+    } else if (qType === 4) {
+      question.text = `What is the root of <b style="font-size:2em;color:#16a085">${word.Arabic}</b>?`;
+      answer = word["Root with Vowels"];
+      choices = shuffle(wordList.map(w => w["Root with Vowels"]).filter(r => r !== answer && r !== "—")).slice(0,3);
+      choices.push(answer);
+      choices = shuffle(choices);
+    } else {
+      question.text = `What is the grammatical form of <b style="font-size:2em;color:#16a085">${word.Arabic}</b>?`;
+      answer = word["Grammatical Form"];
+      choices = shuffle(wordList.map(w => w["Grammatical Form"]).filter(g => g !== answer && g !== "—")).slice(0,3);
+      choices.push(answer);
+      choices = shuffle(choices);
+    }
+    question.choices = choices;
+    question.answer = answer;
+    question.word = word;
+    question.qType = qType;
+    return question;
+  }
+
+  function showQuestion() {
+    updateStats();
+    wrongThisQuestion = false;
+    currentQ = pickQuestion();
+    if (!currentQ) {
+      document.getElementById('question').innerHTML =
+        `<b>Quiz complete!</b><br>
+        Mastered: ${mastered.length} / ${totalQuestions}<br>
+        Wrong answers: ${wrongCount}<br>
+        <button onclick="startQuiz()" style="font-size:1.2em;padding:14px 28px;margin-top:16px;">Restart Quiz</button>`;
+      document.getElementById('choices').innerHTML = "";
+      document.getElementById('next-btn').disabled = true;
+      return;
+    }
+    document.getElementById('question').innerHTML = currentQ.text;
+    const choicesDiv = document.getElementById('choices');
+    choicesDiv.innerHTML = "";
+    currentQ.choices.forEach(choice => {
+      const btn = document.createElement('button');
+      btn.className = "choice-btn";
+      btn.innerHTML = choice;
+      btn.onclick = () => selectAnswer(btn, choice);
+      choicesDiv.appendChild(btn);
+    });
+    document.getElementById('next-btn').disabled = true;
+    answered = false;
+  }
+
+  function selectAnswer(btn, choice) {
+    if (answered) return;
+    answered = true;
+    const correct = choice === currentQ.answer;
+    btn.classList.add(correct ? "correct" : "incorrect");
+    Array.from(document.getElementsByClassName('choice-btn')).forEach(b => {
+      if (b.innerHTML === currentQ.answer) b.classList.add("correct");
+      b.disabled = true;
+    });
+    if (correct && !mastered.includes(currentIdx)) {
+      mastered.push(currentIdx);
+    }
+    if (!correct && !wrongThisQuestion) {
+      wrongCount += 1;
+      wrongThisQuestion = true;
+    }
+    document.getElementById('next-btn').disabled = false;
+    updateStats();
+  }
+
+  function nextQuestion() {
+    currentIdx++;
+    showQuestion();
+  }
+
+  function resetProgress() {
+    startQuiz();
+  }
+
+  // Start the quiz when the page loads
+  startQuiz();
+</script>
+
+</body>
+</html>
